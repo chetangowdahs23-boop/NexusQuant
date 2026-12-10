@@ -1,0 +1,17 @@
+# Nexus Quant
+
+AI-powered quantitative research and trading platform.
+
+## Objectives
+- Historical market data analysis
+- Algorithmic strategy development
+- Backtesting
+- AI research agents
+- Paper trading
+- Risk management
+- Performance evaluation
+
+## Initial Strategies
+1. Momentum Breakout
+2. VWAP Trend Continuation
+3. Mean Reversion
