@@ -48,6 +48,7 @@ def run_backtest(
     target_pct=0.04,
     transaction_cost_bps=5,
     slippage_bps=2,
+    close_at_session_end=False,
 ):
     """
     Backtest BUY and SELL signals.
@@ -57,6 +58,7 @@ def run_backtest(
 
     Costs and slippage are applied on both entry and exit.
     Drawdown uses bar-close mark-to-market equity.
+    Positions can be flattened at each observed session boundary.
     """
 
     required = {
@@ -222,9 +224,15 @@ def run_backtest(
 
         # A signal on the previous candle can enter at this candle's open.
         if position is None and i > 0:
-            signal = data.iloc[i - 1]["signal"]
+            previous_candle = data.iloc[i - 1]
+            signal = previous_candle["signal"]
+            same_session = (
+                previous_candle.timestamp.date() == candle.timestamp.date()
+            )
 
-            if signal in ("BUY", "SELL"):
+            if signal in ("BUY", "SELL") and (
+                not close_at_session_end or same_session
+            ):
                 direction = 1 if signal == "BUY" else -1
                 raw_entry = candle.open
 
@@ -250,6 +258,17 @@ def run_backtest(
                 if reason is not None:
                     close_position(exit_price, candle.timestamp, reason)
                     position = None
+
+        session_ends_here = i == len(data) - 1
+        if not session_ends_here:
+            session_ends_here = (
+                candle.timestamp.date()
+                != data.iloc[i + 1].timestamp.date()
+            )
+
+        if position is not None and close_at_session_end and session_ends_here:
+            close_position(candle.close, candle.timestamp, "END_OF_SESSION")
+            position = None
 
         equity_values.append(current_equity(candle.close))
 

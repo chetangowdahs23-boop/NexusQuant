@@ -91,6 +91,53 @@ class TestBacktestingEngine(unittest.TestCase):
         self.assertEqual(metrics["total_trades"], 0)
         self.assertIsNone(metrics["profit_factor"])
 
+    def test_intraday_position_closes_at_session_end(self):
+        timestamps = pd.to_datetime([
+            "2026-12-01 15:20",
+            "2026-12-01 15:25",
+            "2026-12-02 09:15",
+            "2026-12-02 09:20",
+        ])
+        df = pd.DataFrame({
+            "timestamp": timestamps,
+            "open": [100, 100, 100, 100],
+            "high": [101, 101, 101, 101],
+            "low": [99, 99, 99, 99],
+            "close": [100, 100, 100, 100],
+            "signal": ["BUY", "HOLD", "HOLD", "HOLD"],
+        })
+
+        trades, _ = run_backtest(
+            df,
+            transaction_cost_bps=0,
+            slippage_bps=0,
+            close_at_session_end=True,
+        )
+
+        self.assertEqual(len(trades), 1)
+        self.assertEqual(trades.iloc[0]["exit_reason"], "END_OF_SESSION")
+        self.assertEqual(
+            trades.iloc[0]["entry_time"].date(),
+            trades.iloc[0]["exit_time"].date(),
+        )
+
+    def test_intraday_mode_ignores_previous_session_entry_signal(self):
+        df = pd.DataFrame({
+            "timestamp": pd.to_datetime([
+                "2026-12-01 15:25",
+                "2026-12-02 09:15",
+            ]),
+            "open": [100, 100],
+            "high": [101, 101],
+            "low": [99, 99],
+            "close": [100, 100],
+            "signal": ["BUY", "HOLD"],
+        })
+
+        trades, _ = run_backtest(df, close_at_session_end=True)
+
+        self.assertTrue(trades.empty)
+
 
 if __name__ == "__main__":
     unittest.main()
